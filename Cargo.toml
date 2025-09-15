@@ -5,10 +5,6 @@ exclude = ["crates/root"]
 resolver = "3"
 
 [workspace.dependencies]
-confme_derive = { path = "./crates/derive" }
-confme_core = { path = "./crates/core" }
-confme_commons = { path = "./crates/commons" }
-confme_bootstrap = { path = "./crates/bootstrap" }
 thiserror = "2.0.16"
 toml = "0.9.5"
 serde = "1.0.219"
@@ -17,17 +13,24 @@ syn = "2.0.106"
 quote = "1.0.40"
 proc-macro2 = "1.0.101"
 
+[workspace.package]
+edition = "2024"
+license-file = "LICENSE"
+readme = "README.md"
+
 # Root Package
 [package]
 name = "confme"
 description = "application configuration management pipelining"
 version = "0.1.0"
 edition = "2024"
+license-file = "LICENSE"
+readme = "README.md"
 
 [dependencies]
-confme_derive = { workspace = true, optional = true }
-confme_core = { workspace = true }
-confme_commons = { workspace = true }
+confme_derive = { path = "./crates/derive", optional = true, version = "=0.1.0"  }
+confme_core = { path = "./crates/core", version = "=0.1.0" }
+confme_commons = { path = "./crates/commons", version = "=0.1.0" }
 
 [lib]
 path = "./crates/root/src/lib.rs"

@@ -28,7 +28,6 @@ dependencies = [
 name = "confme_derive"
 version = "0.1.0"
 dependencies = [
- "confme_commons",
  "proc-macro2",
  "quote",
  "syn",
