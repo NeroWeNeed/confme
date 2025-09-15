@@ -1,0 +1,38 @@
+# Workspace 
+[workspace]
+members = ["crates/*"]
+exclude = ["crates/root"]
+resolver = "3"
+
+[workspace.dependencies]
+confme_derive = { path = "./crates/derive" }
+confme_core = { path = "./crates/core" }
+confme_commons = { path = "./crates/commons" }
+confme_bootstrap = { path = "./crates/bootstrap" }
+thiserror = "2.0.16"
+toml = "0.9.5"
+serde = "1.0.219"
+serde_json = "1.0.143"
+syn = "2.0.106"
+quote = "1.0.40"
+proc-macro2 = "1.0.101"
+
+# Root Package
+[package]
+name = "confme"
+description = "application configuration management pipelining"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+confme_derive = { workspace = true, optional = true }
+confme_core = { workspace = true }
+confme_commons = { workspace = true }
+
+[lib]
+path = "./crates/root/src/lib.rs"
+
+[features]
+default = ["bootstrap","derive"]
+bootstrap = []
+derive = ["dep:confme_derive"]

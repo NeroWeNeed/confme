@@ -1,0 +1,14 @@
+[package]
+name = "confme_core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+toml = { workspace = true, optional = true }
+serde = { workspace = true, feature = ["de"], optional = true }
+serde_json = { workspace = true , optional = true }
+
+[features]
+default = ["toml","json"]
+toml = ["dep:toml", "dep:serde"]
+json = ["dep:serde_json", "dep:serde"]
