@@ -1,34 +1,24 @@
-use std::marker::PhantomData;
-
 use crate::{
     name::{Join, Name},
     resolver::ConfigResolver,
 };
 
-pub struct Append<NameNode, Inner, Context, Metadata>(
-    NameNode,
-    Inner,
-    PhantomData<Context>,
-    PhantomData<Metadata>,
-);
-impl<NameNode, Inner, Value, Context, Metadata> ConfigResolver<Value>
-    for Append<NameNode, Inner, Context, Metadata>
+pub struct Append<NameNode, Inner>(NameNode, Inner);
+impl<NameNode, Inner, Value, Context, Metadata, Error>
+    ConfigResolver<Value, Context, Metadata, Error> for Append<NameNode, Inner>
 where
-    Inner: ConfigResolver<Value, Context = Context, Metadata = Metadata>,
+    Inner: ConfigResolver<Value, Context, Metadata, Error>,
     NameNode: Name + Clone,
 {
-    type Context = Context;
-
-    type Metadata = Metadata;
-
     type Error = Inner::Error;
+    type Output = Inner::Output;
 
     fn resolve<N>(
         self,
         name: &N,
-        context: &Self::Context,
-        metadata: &Self::Metadata,
-    ) -> Result<Option<Value>, Self::Error>
+        context: &Context,
+        metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: Name,
     {
@@ -37,15 +27,12 @@ where
     }
 }
 
-pub trait AppendExt<Value, Context, Metadata>: Sized {
-    fn append<N>(self, name: N) -> Append<N, Self, Context, Metadata>;
+pub trait AppendExt: Sized {
+    fn append<N>(self, name: N) -> Append<N, Self>;
 }
 
-impl<Target, Value, Context, Metadata> AppendExt<Value, Context, Metadata> for Target
-where
-    Target: ConfigResolver<Value, Context = Context, Metadata = Metadata>,
-{
-    fn append<N>(self, name: N) -> Append<N, Self, Context, Metadata> {
-        Append(name, self, PhantomData, PhantomData)
+impl<Target> AppendExt for Target {
+    fn append<N>(self, name: N) -> Append<N, Self> {
+        Append(name, self)
     }
 }

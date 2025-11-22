@@ -1,5 +1,3 @@
-use std::marker::PhantomData;
-
 use crate::{
     accessor::{ValueResolver, data::Data},
     name::FnNameUntil,
@@ -10,31 +8,24 @@ pub trait JsonContext {
     fn root(&self) -> &serde_json::Value;
 }
 
-pub struct Json<Inner, Error, Context, Metadata>(
-    Inner,
-    PhantomData<Error>,
-    PhantomData<Context>,
-    PhantomData<Metadata>,
-);
+pub struct Json<Inner>(Inner);
 
-impl<Context, Metadata, Error> ConfigResolver<serde_json::Value>
-    for Json<(), Error, Context, Metadata>
+impl<Context, Metadata, Error> ConfigResolver<serde_json::Value, Context, Metadata, Error>
+    for Json<()>
 where
     Context: JsonContext,
     Error: From<serde_json::Error> + From<std::fmt::Error>,
 {
-    type Context = Context;
-
-    type Metadata = Metadata;
-
     type Error = Error;
+
+    type Output = Option<serde_json::Value>;
 
     fn resolve<N>(
         self,
         name: &N,
-        context: &Self::Context,
-        _metadata: &Self::Metadata,
-    ) -> Result<Option<serde_json::Value>, Self::Error>
+        context: &Context,
+        _metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: crate::name::Name,
     {
@@ -48,36 +39,32 @@ where
     }
 }
 
-impl<Context, Metadata, Handler, OuterError, InnerError, Value> ConfigResolver<Value>
-    for Json<
-        Data<Handler, serde_json::Value, InnerError, Context, Metadata>,
-        OuterError,
-        Context,
-        Metadata,
-    >
+impl<Context, Metadata, Handler, Error, Value> ConfigResolver<Value, Context, Metadata, Error>
+    for Json<Data<Handler, serde_json::Value>>
 where
-    Data<Handler, serde_json::Value, InnerError, Context, Metadata>: ValueResolver<
-            serde_json::Value,
-            Value,
-            Context = Context,
-            Metadata = Metadata,
-            Error = InnerError,
-        >,
+    Data<Handler, serde_json::Value>:
+        ValueResolver<serde_json::Value, Context, Metadata, Error, Output = Option<Value>>,
     Context: JsonContext,
-    OuterError: From<InnerError> + From<serde_json::Error> + From<std::fmt::Error>,
+    Error: From<
+            <Data<Handler, serde_json::Value> as ValueResolver<
+                serde_json::Value,
+                Context,
+                Metadata,
+                Error,
+            >>::Error,
+        > + From<serde_json::Error>
+        + From<std::fmt::Error>,
 {
-    type Context = Context;
+    type Error = Error;
 
-    type Metadata = Metadata;
-
-    type Error = OuterError;
+    type Output = Option<Value>;
 
     fn resolve<N>(
         self,
         name: &N,
-        context: &Self::Context,
-        metadata: &Self::Metadata,
-    ) -> Result<Option<Value>, Self::Error>
+        context: &Context,
+        metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: crate::name::Name,
     {
@@ -116,8 +103,6 @@ impl<'b> FnNameUntil<Option<&'b serde_json::Value>, std::fmt::Error> for JsonVal
 }
 
 /// Creates a json resolver with the provided resolver.
-pub fn json<Resolver, Err, Context, Metadata>(
-    resolver: Resolver,
-) -> Json<Resolver, Err, Context, Metadata> {
-    Json(resolver, PhantomData, PhantomData, PhantomData)
+pub fn json<Resolver>(resolver: Resolver) -> Json<Resolver> {
+    Json(resolver)
 }

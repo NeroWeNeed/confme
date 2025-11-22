@@ -1,65 +1,52 @@
-use std::marker::PhantomData;
-
 use crate::resolver::{ConfigResolver, required::error::ValueRequired};
 
-pub struct Required<Resolver, Value, Error, Context, Metadata>(
-    Resolver,
-    PhantomData<Value>,
-    PhantomData<Error>,
-    PhantomData<Context>,
-    PhantomData<Metadata>,
-);
-impl<Resolver, Value, Error, Context, Metadata> Required<Resolver, Value, Error, Context, Metadata>
-where
-    Resolver: ConfigResolver<Value, Context = Context, Metadata = Metadata, Error = Error>,
-{
-    pub fn resolve<N, Err>(
-        self,
-        name: &N,
-        context: &Context,
-        metadata: &Metadata,
-    ) -> Result<Value, Err>
-    where
-        N: crate::name::Name,
-        Err: From<Resolver::Error> + From<ValueRequired>,
-    {
-        match self.0.resolve(name, context, metadata)? {
-            Some(value) => Ok(value),
-            None => Err(ValueRequired.into()),
-        }
-    }
-}
-impl<Resolver, Value, InnerError, OuterError, Context, Metadata> ConfigResolver<Value>
-    for Required<Resolver, Value, OuterError, Context, Metadata>
-where
-    Resolver: ConfigResolver<Value, Context = Context, Metadata = Metadata, Error = InnerError>,
-    OuterError: From<InnerError> + From<ValueRequired>,
-{
-    type Context = Context;
+pub struct Required<Resolver>(Resolver);
 
-    type Metadata = Metadata;
+impl<Resolver, Value, Context, Metadata, Error> ConfigResolver<Value, Context, Metadata, Error>
+    for Required<Resolver>
+where
+    Resolver: ConfigResolver<Value, Context, Metadata, Error, Output = Option<Value>>,
+    Error: From<ValueRequired> + From<Resolver::Error>,
+{
+    type Error = Error;
 
-    type Error = OuterError;
+    type Output = Value;
 
     fn resolve<N>(
         self,
         name: &N,
-        context: &Self::Context,
-        metadata: &Self::Metadata,
-    ) -> Result<Option<Value>, Self::Error>
+        context: &Context,
+        metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: crate::name::Name,
     {
         match self.0.resolve(name, context, metadata)? {
-            Some(value) => Ok(Some(value)),
+            Some(value) => Ok(value.into()),
             None => Err(ValueRequired.into()),
         }
     }
 }
+
+pub trait RequiredExt<Value, Context, Metadata, Error>: Sized {
+    fn required(self) -> Required<Self>;
+}
+
+impl<Target, Value, Context, Metadata, Error> RequiredExt<Value, Context, Metadata, Error>
+    for Target
+where
+    Target: ConfigResolver<Value, Context, Metadata, Error, Output = Option<Value>>,
+    Error: From<ValueRequired> + From<Target::Error>,
+{
+    fn required(self) -> Required<Self> {
+        Required(self)
+    }
+}
+
 pub mod error {
     use std::fmt::Display;
 
-    #[derive(Debug)]
+    #[derive(Debug, Clone, Copy)]
     pub struct ValueRequired;
 
     impl Display for ValueRequired {

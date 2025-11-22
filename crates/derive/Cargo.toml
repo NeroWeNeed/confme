@@ -8,5 +8,10 @@ syn = { workspace = true }
 quote = { workspace = true }
 proc-macro2 = { workspace = true }
 
+[dev-dependencies]
+confme_core = { path = "../core" } 
+confme_commons = { path = "../commons" }
+thiserror = "2.0.17"
+
 [lib]
 proc-macro = true

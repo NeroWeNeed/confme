@@ -1,3 +1,4 @@
+use proc_macro2::Span;
 use quote::{ToTokens, quote, quote_spanned};
 use syn::{
     Attribute, Fields, Generics, Ident, Path, Token, parenthesized, punctuated::Punctuated,
@@ -130,27 +131,32 @@ impl ToTokens for Container {
             generics,
             context,
         } = self;
-        let init = items.into_iter().map(
-            |(
-                Item {
-                    field,
-                    name,
-                    resolvers: _,
-                    metadata,
+        let param_context = Ident::new(PARAM_CONTEXT, Span::call_site());
+        let init = items
+            .into_iter()
+            .map(
+                |(
+                    Item {
+                        field,
+                        name,
+                        resolvers: _,
+                        metadata,
+                    },
+                    resolver,
+                )| {
+                    let ident = &field.ident;
+                    let span = field.span();
+                    let metadata = metadata.as_ref().map_or_else(
+                        || quote_spanned! { span => () },
+                        |metadata| metadata.to_token_stream(),
+                    );
+                    quote! {
+                        #ident: #resolver.resolve(&#name,&#param_context,&#metadata)?
+                    }
+                    .to_token_stream()
                 },
-                resolver,
-            )| {
-                let ident = &field.ident;
-                let span = field.span();
-                let metadata = metadata.as_ref().map_or_else(
-                    || quote_spanned! { span => () },
-                    |metadata| metadata.to_token_stream(),
-                );
-                quote! {
-                    #(#ident:)? #resolver.resolve(#name,#PARAM_CONTEXT,#metadata())?
-                }
-            },
-        );
+            )
+            .collect::<Vec<_>>();
         let init = if *braced {
             quote! {Self { #(#init),* } }
         } else {
@@ -165,7 +171,7 @@ impl ToTokens for Container {
         } in context
         {
             quote! {
-                impl #impls ConfigRoot<#context,#error> for #ident #types #wheres {
+                impl #impls confme_commons::ConfigRoot<#context,#error> for #ident #types #wheres {
                     fn resolve(context: Context) -> Result<Self, Error> {
                         Ok(#init)
                     }

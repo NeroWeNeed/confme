@@ -1,36 +1,25 @@
-use std::marker::PhantomData;
-
 use crate::resolver::ConfigResolver;
 
-pub struct Const<Value, Error, Context, Metadata>(
-    Value,
-    PhantomData<Context>,
-    PhantomData<Metadata>,
-    PhantomData<Error>,
-);
-impl<Value, Error, Context, Metadata> ConfigResolver<Value>
-    for Const<Value, Error, Context, Metadata>
+pub struct Const<Value>(Value);
+impl<Value, Context, Metadata, Error> ConfigResolver<Value, Context, Metadata, Error>
+    for Const<Value>
 {
-    type Context = Context;
-
-    type Metadata = Metadata;
-
     type Error = Error;
+
+    type Output = Option<Value>;
 
     fn resolve<N>(
         self,
         _name: &N,
-        _context: &Self::Context,
-        _metadata: &Self::Metadata,
-    ) -> Result<Option<Value>, Self::Error>
+        _context: &Context,
+        _metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: crate::name::Name,
     {
         Ok(Some(self.0))
     }
 }
-pub fn constant<Value, Error, Context, Metadata>(
-    value: Value,
-) -> Const<Value, Error, Context, Metadata> {
-    Const(value, PhantomData, PhantomData, PhantomData)
+pub fn constant<Value>(value: Value) -> Const<Value> {
+    Const(value)
 }

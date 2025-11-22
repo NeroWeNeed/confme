@@ -1,37 +1,41 @@
-use std::marker::PhantomData;
-
-use crate::{accessor::ValueResolver, name::FnNameUntil, resolver::ConfigResolver};
+use crate::{
+    accessor::{ValueResolver, data::Data},
+    name::FnNameUntil,
+    resolver::ConfigResolver,
+};
 
 pub trait TomlContext {
     fn root(&self) -> &toml::Value;
 }
 
-pub struct Toml<Handler, Error, Context, Metadata>(
-    Handler,
-    PhantomData<Context>,
-    PhantomData<Metadata>,
-    PhantomData<Error>,
-);
+pub struct Toml<Handler>(Handler);
 
-impl<Context, Metadata, Handler, Error, Value> ConfigResolver<Value>
-    for Toml<Handler, Error, Context, Metadata>
+impl<Context, Metadata, Handler, Error, Value> ConfigResolver<Value, Context, Metadata, Error>
+    for Toml<Data<Handler, toml::Value>>
 where
+    Data<Handler, toml::Value>:
+        ValueResolver<toml::Value, Context, Metadata, Error, Output = Option<Value>>,
     Context: TomlContext,
-    Handler: ValueResolver<toml::Value, Value, Context = Context, Metadata = Metadata>,
-    Error: From<Handler::Error> + From<toml::de::Error> + From<std::fmt::Error>,
+    Error: From<
+            <Data<Handler, toml::Value> as ValueResolver<
+                toml::Value,
+                Context,
+                Metadata,
+                Error,
+            >>::Error,
+        > + From<toml::de::Error>
+        + From<std::fmt::Error>
 {
-    type Context = Context;
-
-    type Metadata = Metadata;
-
     type Error = Error;
+
+    type Output = Option<Value>;
 
     fn resolve<N>(
         self,
         name: &N,
-        context: &Self::Context,
-        metadata: &Self::Metadata,
-    ) -> Result<Option<Value>, Self::Error>
+        context: &Context,
+        metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: crate::name::Name,
     {
@@ -44,6 +48,35 @@ where
         }
     }
 }
+
+impl<Context, Metadata, Error> ConfigResolver<toml::Value, Context, Metadata, Error> for Toml<()>
+where
+    Context: TomlContext,
+    Error: From<toml::de::Error> + From<std::fmt::Error>,
+{
+    type Error = Error;
+
+    type Output = Option<toml::Value>;
+
+    fn resolve<N>(
+        self,
+        name: &N,
+        context: &Context,
+        _metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
+    where
+        N: crate::name::Name,
+    {
+        let root = context.root();
+
+        if let Some(value) = TomlValueResolver.on(Some(&root), name)? {
+            Ok(Some(value.clone()))
+        } else {
+            Ok(None)
+        }
+    }
+}
+
 struct TomlValueResolver;
 impl<'b> FnNameUntil<Option<&'b toml::Value>, std::fmt::Error> for TomlValueResolver {
     fn on<'a, N>(

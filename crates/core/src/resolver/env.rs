@@ -1,43 +1,38 @@
-use std::{env::VarError, ffi::OsString, marker::PhantomData, path::PathBuf};
+use std::{env::VarError, ffi::OsString, path::PathBuf};
 
 use crate::{
     accessor::{ValueResolver, content::Content, data::Data},
     resolver::ConfigResolver,
 };
 
-pub struct Env<Inner, Error, Context, Metadata>(
-    Inner,
-    PhantomData<Error>,
-    PhantomData<Context>,
-    PhantomData<Metadata>,
-);
+pub struct Env<Inner>(Inner);
 
-impl<Context, Metadata, Value, Handler, OuterError, InnerError> ConfigResolver<Value>
-    for Env<Data<Handler, String, InnerError, Context, Metadata>, OuterError, Context, Metadata>
+impl<Value, Context, Metadata, Handler, Error> ConfigResolver<Value, Context, Metadata, Error>
+    for Env<Data<Handler, String>>
 where
-    Data<Handler, String, InnerError, Context, Metadata>:
-        ValueResolver<String, Value, Context = Context, Metadata = Metadata, Error = InnerError>,
-    OuterError: From<std::fmt::Error> + From<InnerError> + From<error::NotUnicode>,
+    Data<Handler, String>: ValueResolver<String, Context, Metadata, Error>,
+    Error: From<std::fmt::Error>
+        + From<<Data<Handler, String> as ValueResolver<String, Context, Metadata, Error>>::Error>
+        + From<error::NotUnicode>,
 {
-    type Context = Context;
+    type Error = Error;
 
-    type Metadata = Metadata;
-
-    type Error = OuterError;
+    type Output =
+        Option<<Data<Handler, String> as ValueResolver<String, Context, Metadata, Error>>::Output>;
 
     fn resolve<N>(
         self,
         name: &N,
-        context: &Self::Context,
-        metadata: &Self::Metadata,
-    ) -> Result<Option<Value>, Self::Error>
+        context: &Context,
+        metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: crate::name::Name,
     {
         let mut key = String::new();
         name.format(&mut key, Some('_'))?;
         match std::env::var(&key) {
-            Ok(value) => Ok(self.0.resolve(context, metadata, value)?),
+            Ok(value) => Ok(Some(self.0.resolve(context, metadata, value)?)),
             Err(err) => match err {
                 VarError::NotPresent => Ok(None),
                 VarError::NotUnicode(_) => Err(error::NotUnicode.into()),
@@ -46,125 +41,129 @@ where
     }
 }
 
-impl<Context, Metadata, Value, Handler, OuterError, InnerError> ConfigResolver<Value>
-    for Env<Data<Handler, OsString, InnerError, Context, Metadata>, OuterError, Context, Metadata>
+impl<Value, Context, Metadata, Error, Handler> ConfigResolver<Value, Context, Metadata, Error>
+    for Env<Data<Handler, OsString>>
 where
-    Data<Handler, OsString, InnerError, Context, Metadata>:
-        ValueResolver<OsString, Value, Context = Context, Metadata = Metadata, Error = InnerError>,
-    OuterError: From<std::fmt::Error> + From<InnerError>,
+    Data<Handler, OsString>: ValueResolver<OsString, Context, Metadata, Error>,
+    Error: From<std::fmt::Error>
+        + From<<Data<Handler, OsString> as ValueResolver<OsString, Context, Metadata, Error>>::Error>,
 {
-    type Context = Context;
+    type Error = Error;
 
-    type Metadata = Metadata;
-
-    type Error = OuterError;
+    type Output = Option<
+        <Data<Handler, OsString> as ValueResolver<OsString, Context, Metadata, Error>>::Output,
+    >;
 
     fn resolve<N>(
         self,
         name: &N,
-        context: &Self::Context,
-        metadata: &Self::Metadata,
-    ) -> Result<Option<Value>, Self::Error>
+        context: &Context,
+        metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: crate::name::Name,
     {
         let mut key = String::new();
         name.format(&mut key, Some('_'))?;
         match std::env::var_os(&key) {
-            Some(value) => Ok(self.0.resolve(context, metadata, value)?),
+            Some(value) => Ok(Some(self.0.resolve(context, metadata, value)?)),
             None => Ok(None),
         }
     }
 }
 
-impl<Context, Metadata, Value, Handler, OuterError, InnerError> ConfigResolver<Value>
-    for Env<Data<Handler, PathBuf, InnerError, Context, Metadata>, OuterError, Context, Metadata>
+impl<Value, Context, Metadata, Error, Handler> ConfigResolver<Value, Context, Metadata, Error>
+    for Env<Data<Handler, PathBuf>>
 where
-    Data<Handler, PathBuf, InnerError, Context, Metadata>:
-        ValueResolver<PathBuf, Value, Context = Context, Metadata = Metadata, Error = InnerError>,
-    OuterError: From<std::fmt::Error> + From<InnerError> + From<error::NotUnicode>,
+    Data<Handler, PathBuf>: ValueResolver<PathBuf, Context, Metadata, Error>,
+    Error: From<std::fmt::Error>
+        + From<<Data<Handler, PathBuf> as ValueResolver<PathBuf, Context, Metadata, Error>>::Error>
+        + From<error::NotUnicode>,
 {
-    type Context = Context;
+    type Error = Error;
 
-    type Metadata = Metadata;
-
-    type Error = OuterError;
+    type Output = Option<
+        <Data<Handler, PathBuf> as ValueResolver<PathBuf, Context, Metadata, Error>>::Output,
+    >;
 
     fn resolve<N>(
         self,
         name: &N,
-        context: &Self::Context,
-        metadata: &Self::Metadata,
-    ) -> Result<Option<Value>, Self::Error>
+        context: &Context,
+        metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: crate::name::Name,
     {
         let mut key = String::new();
         name.format(&mut key, Some('_'))?;
         match std::env::var_os(&key) {
-            Some(value) => {
-                Ok(self
-                    .0
-                    .resolve(context, metadata, std::path::Path::new(&value).into())?)
-            }
+            Some(value) => Ok(Some(self.0.resolve(
+                context,
+                metadata,
+                std::path::Path::new(&value).into(),
+            )?)),
             None => Ok(None),
         }
     }
 }
 
-impl<Context, Metadata, Value, Handler, OuterError, InnerError> ConfigResolver<Value>
-    for Env<Content<Handler, Vec<u8>, InnerError, Context, Metadata>, OuterError, Context, Metadata>
+impl<Value, Context, Metadata, Error, Handler> ConfigResolver<Value, Context, Metadata, Error>
+    for Env<Content<Handler, Vec<u8>>>
 where
-    Content<Handler, Vec<u8>, InnerError, Context, Metadata>:
-        ValueResolver<Vec<u8>, Value, Context = Context, Metadata = Metadata, Error = InnerError>,
-    OuterError: From<std::fmt::Error> + From<std::io::Error> + From<InnerError>,
+    Content<Handler, Vec<u8>>: ValueResolver<Vec<u8>, Context, Metadata, Error>,
+    Error: From<std::fmt::Error>
+        + From<std::io::Error>
+        + From<<Content<Handler, Vec<u8>> as ValueResolver<Vec<u8>, Context, Metadata, Error>>::Error>,
 {
-    type Context = Context;
+    type Error = Error;
 
-    type Metadata = Metadata;
-
-    type Error = OuterError;
+    type Output = Option<
+        <Content<Handler, Vec<u8>> as ValueResolver<Vec<u8>, Context, Metadata, Error>>::Output,
+    >;
 
     fn resolve<N>(
         self,
         name: &N,
-        context: &Self::Context,
-        metadata: &Self::Metadata,
-    ) -> Result<Option<Value>, Self::Error>
+        context: &Context,
+        metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: crate::name::Name,
     {
         let mut key = String::new();
         name.format(&mut key, Some('_'))?;
+
         match std::env::var_os(&key) {
             Some(value) => {
                 let content = std::fs::read(std::path::Path::new(&value))?;
-                Ok(self.0.resolve(context, metadata, content)?)
+                Ok(Some(self.0.resolve(context, metadata, content)?))
             }
             None => Ok(None),
         }
     }
 }
 
-impl<Context, Metadata, Value, Handler, OuterError, InnerError> ConfigResolver<Value>
-    for Env<Content<Handler, String, InnerError, Context, Metadata>, OuterError, Context, Metadata>
+impl<Value, Context, Metadata, Error, Handler> ConfigResolver<Value, Context, Metadata, Error>
+    for Env<Content<Handler, String>>
 where
-    Content<Handler, String, InnerError, Context, Metadata>:
-        ValueResolver<String, Value, Context = Context, Metadata = Metadata, Error = InnerError>,
-    OuterError: From<std::fmt::Error> + From<std::io::Error> + From<InnerError>,
+    Content<Handler, String>: ValueResolver<String, Context, Metadata, Error>,
+    Error: From<std::fmt::Error>
+        + From<std::io::Error>
+        + From<<Content<Handler, String> as ValueResolver<String, Context, Metadata, Error>>::Error>,
 {
-    type Context = Context;
+    type Error = Error;
 
-    type Metadata = Metadata;
-
-    type Error = OuterError;
+    type Output = Option<
+        <Content<Handler, String> as ValueResolver<String, Context, Metadata, Error>>::Output,
+    >;
 
     fn resolve<N>(
         self,
         name: &N,
-        context: &Self::Context,
-        metadata: &Self::Metadata,
-    ) -> Result<Option<Value>, Self::Error>
+        context: &Context,
+        metadata: &Metadata,
+    ) -> Result<Self::Output, Self::Error>
     where
         N: crate::name::Name,
     {
@@ -172,8 +171,10 @@ where
         name.format(&mut key, Some('_'))?;
         match std::env::var_os(&key) {
             Some(value) => {
-                let content = std::fs::read_to_string(std::path::Path::new(&value))?;
-                Ok(self.0.resolve(context, metadata, content)?)
+                let content = std::fs::read_to_string(std::path::Path::new(&value))?
+                    .trim()
+                    .to_string();
+                Ok(Some(self.0.resolve(context, metadata, content)?))
             }
             None => Ok(None),
         }
@@ -190,13 +191,8 @@ where
 ///  to.
 ///     - [std::str::String]
 ///     - [std::vec::Vec<u8>]
-pub const fn env<ValueResolver, Err, Context, Metadata>(
-    resolver: ValueResolver,
-) -> Env<ValueResolver, Err, Context, Metadata>
-where
-    Err: From<std::fmt::Error>,
-{
-    Env(resolver, PhantomData, PhantomData, PhantomData)
+pub const fn env<ValueResolver>(resolver: ValueResolver) -> Env<ValueResolver> {
+    Env(resolver)
 }
 
 pub mod error {

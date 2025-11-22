@@ -1,4 +1,9 @@
-use std::{borrow::Cow, fmt::Write};
+use std::{
+    borrow::Cow,
+    char::{ToLowercase, ToUppercase},
+    fmt::Write,
+    marker::PhantomData,
+};
 
 pub trait Name {
     fn format(&self, f: &mut dyn Write, delimiter: Option<char>) -> std::fmt::Result;
@@ -73,6 +78,62 @@ where
 
 #[derive(Debug, Clone, Copy)]
 pub struct Join<L, R>(pub(crate) L, pub(crate) R);
+#[derive(Debug, Clone, Copy)]
+pub struct Transform<I, T>(pub(crate) I, pub(crate) PhantomData<T>);
+
+impl<I> Name for Transform<I, ToUppercase>
+where
+    I: Name,
+{
+    fn format(&self, f: &mut dyn Write, delimiter: Option<char>) -> std::fmt::Result {
+        let mut v = String::new();
+        (&self.0).format(&mut v, delimiter)?;
+        let v = v.to_uppercase();
+        f.write_str(&v)?;
+        Ok(())
+    }
+
+    fn on<F, D>(&self, data: &mut D, handler: &F)
+    where
+        F: FnName<D>,
+    {
+        (&self.0).on(data, handler);
+    }
+
+    fn on_until<F, D, E>(&self, data: D, handler: &F) -> Result<D, E>
+    where
+        F: FnNameUntil<D, E>,
+    {
+        (&self.0).on_until(data, handler)
+    }
+}
+
+impl<I> Name for Transform<I, ToLowercase>
+where
+    I: Name,
+{
+    fn format(&self, f: &mut dyn Write, delimiter: Option<char>) -> std::fmt::Result {
+        let mut v = String::new();
+        (&self.0).format(&mut v, delimiter)?;
+        let v = v.to_lowercase();
+        f.write_str(&v)?;
+        Ok(())
+    }
+
+    fn on<F, D>(&self, data: &mut D, handler: &F)
+    where
+        F: FnName<D>,
+    {
+        (&self.0).on(data, handler);
+    }
+
+    fn on_until<F, D, E>(&self, data: D, handler: &F) -> Result<D, E>
+    where
+        F: FnNameUntil<D, E>,
+    {
+        (&self.0).on_until(data, handler)
+    }
+}
 
 impl<L, R> Name for Join<L, R>
 where
